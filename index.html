@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NexVault">
+<link rel="manifest" href="manifest.json">
+<title>NexVault — PSE Portfolio Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07090f;--bg2:#0d1120;
+  --card:rgba(255,255,255,0.04);--card-h:rgba(255,255,255,0.07);
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+  --text:#eef2ff;--muted:#6b7a99;--dim:#3a4560;
+  --green:#00e89a;--red:#ff5252;--gold:#f5c418;--blue:#3d9eff;--purple:#a78bfa;--orange:#ff9940;--teal:#2dd4bf;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(61,158,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(61,158,255,0.02) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0}
+
+/* ── HEADER ── */
+.header{flex-shrink:0;background:rgba(7,9,15,0.95);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:calc(12px + var(--safe-top)) 16px 0;z-index:50;position:relative}
+.header-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.logo{font-size:18px;font-weight:800;letter-spacing:-0.5px}
+.logo span{color:var(--blue)}
+.status-row{display:flex;align-items:center;gap:8px}
+.market-badge{font-size:10px;font-weight:700;padding:3px 8px;border-radius:5px;font-family:'JetBrains Mono',monospace;letter-spacing:.5px}
+.market-open{background:rgba(0,232,154,0.12);color:var(--green);border:1px solid rgba(0,232,154,0.25)}
+.market-closed{background:rgba(255,82,82,0.1);color:var(--red);border:1px solid rgba(255,82,82,0.2)}
+.market-pre{background:rgba(245,196,24,0.1);color:var(--gold);border:1px solid rgba(245,196,24,0.2)}
+.refresh-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--border2);background:var(--card);color:var(--text);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s}
+.refresh-btn:active{background:var(--card-h)}
+.refresh-btn.spinning{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.countdown{font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.last-update{font-size:9px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+/* PORTFOLIO SUMMARY BAR */
+.portf-bar{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+.portf-bar::-webkit-scrollbar{display:none}
+.portf-chip{flex-shrink:0;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 12px;min-width:100px}
+.portf-chip-label{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px}
+.portf-chip-val{font-size:14px;font-weight:800;font-family:'JetBrains Mono',monospace;letter-spacing:-0.5px}
+.portf-chip-sub{font-size:9px;color:var(--muted);margin-top:1px;font-family:'JetBrains Mono',monospace}
+/* TABS */
+.tabs-bar{display:flex;overflow-x:auto;border-bottom:1px solid var(--border);scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.tabs-bar::-webkit-scrollbar{display:none}
+.tab-btn{flex-shrink:0;padding:10px 14px;font-size:11px;font-weight:700;font-family:'Syne',sans-serif;color:var(--muted);background:transparent;border:none;border-bottom:2px solid transparent;cursor:pointer;transition:color .2s,border-color .2s;white-space:nowrap}
+.tab-btn.active{color:var(--text);border-bottom-color:var(--blue)}
+.tab-val{font-size:9px;font-family:'JetBrains Mono',monospace;margin-left:5px;padding:1px 5px;border-radius:3px;background:rgba(255,255,255,0.06)}
+.tab-val.pos{background:rgba(0,232,154,0.1);color:var(--green)}
+.tab-val.neg{background:rgba(255,82,82,0.1);color:var(--red)}
+
+/* ── SCROLL CONTENT ── */
+.content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:calc(16px + var(--safe-bot))}
+.tab-panel{display:none;padding:14px 16px}
+.tab-panel.active{display:block}
+
+/* ── OFFLINE BANNER ── */
+.offline-banner{display:none;background:rgba(255,82,82,0.1);border:1px solid rgba(255,82,82,0.25);border-radius:8px;padding:8px 12px;font-size:11px;color:var(--red);text-align:center;margin-bottom:12px}
+.offline-banner.show{display:block}
+
+/* ── SECTION TITLE ── */
+.sec-title{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:16px 0 10px;display:flex;align-items:center;gap:8px}
+.sec-title .live-dot{width:5px;height:5px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;flex-shrink:0}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.5)}}
+
+/* ── HOLDINGS CARDS ── */
+.holdings-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.holding-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;position:relative;overflow:hidden;transition:border-color .2s}
+.holding-card.updated{border-color:rgba(0,232,154,0.4);animation:flashBorder .6s ease}
+@keyframes flashBorder{0%,100%{border-color:rgba(0,232,154,0.4)}50%{border-color:rgba(0,232,154,0.9)}}
+.hc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.hc-sym{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700}
+.hc-name{font-size:10px;color:var(--muted);margin-top:1px}
+.hc-badge{font-size:9px;padding:2px 7px;border-radius:4px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.hc-badge.pref{background:rgba(245,196,24,0.1);color:var(--gold)}
+.hc-price-row{display:flex;justify-content:space-between;align-items:flex-end}
+.hc-price{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;letter-spacing:-0.5px}
+.hc-price-chg{font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:600;text-align:right}
+.hc-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:10px}
+.hc-metric{background:rgba(255,255,255,0.03);border-radius:6px;padding:5px 8px}
+.hc-metric-l{font-size:8px;color:var(--muted);font-weight:700;letter-spacing:.8px;text-transform:uppercase;margin-bottom:1px}
+.hc-metric-v{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600}
+.hc-bar{position:absolute;bottom:0;left:0;height:2px;border-radius:0 0 14px 14px;transition:width .5s ease}
+.pill{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.pill.up{background:rgba(0,232,154,0.1);color:var(--green)}
+.pill.dn{background:rgba(255,82,82,0.1);color:var(--red)}
+
+/* ── SUMMARY CARDS GRID ── */
+.sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.sum-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
+.sum-label{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px}
+.sum-val{font-size:18px;font-weight:800;letter-spacing:-0.8px;font-family:'JetBrains Mono',monospace;line-height:1}
+.sum-sub{font-size:9px;color:var(--muted);margin-top:3px;font-family:'JetBrains Mono',monospace}
+
+/* ── COMBINED TAB ── */
+.broker-grid{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.broker-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
+.broker-name{font-size:14px;font-weight:800;letter-spacing:-0.3px;margin-bottom:10px}
+.broker-row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px}
+.broker-row span:first-child{color:var(--muted)}
+.broker-row span:last-child{font-family:'JetBrains Mono',monospace;font-weight:600}
+.broker-bar{height:3px;background:var(--border);border-radius:2px;margin-top:8px}
+.broker-bar-fill{height:100%;border-radius:2px;transition:width .8s ease}
+.alloc-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.alloc-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.alloc-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.alloc-name{font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alloc-bar-bg{width:60px;height:3px;background:var(--border);border-radius:2px;flex-shrink:0}
+.alloc-bar-fill{height:100%;border-radius:2px}
+.alloc-pct{font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--muted);width:32px;text-align:right;flex-shrink:0}
+.alloc-val{font-size:10px;font-family:'JetBrains Mono',monospace;width:72px;text-align:right;flex-shrink:0}
+
+/* ── PHILEQUITY ── */
+.navps-card{background:linear-gradient(135deg,rgba(61,158,255,0.07),rgba(255,153,64,0.04));border:1px solid rgba(61,158,255,0.15);border-radius:14px;padding:16px;margin-bottom:12px}
+.navps-big{font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:800;letter-spacing:-1.5px;color:var(--orange)}
+
+/* ── PSEi INDEX CARD ── */
+.index-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.index-label{font-size:10px;color:var(--muted);margin-bottom:2px}
+.index-val{font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700}
+
+/* ── INSTALL PROMPT ── */
+.install-prompt{background:rgba(61,158,255,0.08);border:1px solid rgba(61,158,255,0.2);border-radius:12px;padding:14px;margin-bottom:12px;display:none}
+.install-prompt.show{display:block}
+.install-btn{background:var(--blue);color:#000;border:none;padding:8px 20px;border-radius:8px;font-size:12px;font-weight:700;font-family:'Syne',sans-serif;cursor:pointer;width:100%;margin-top:10px}
+
+/* ── ERROR STATE ── */
+.error-chip{background:rgba(255,82,82,0.08);border:1px solid rgba(255,82,82,0.15);border-radius:6px;padding:3px 8px;font-size:9px;color:var(--red);font-family:'JetBrains Mono',monospace;display:none}
+.error-chip.show{display:inline-block}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-row">
+    <div class="logo">Nex<span>Vault</span></div>
+    <div class="status-row">
+      <div id="marketBadge" class="market-badge market-closed">MARKET CLOSED</div>
+      <span id="countdown" class="countdown"></span>
+      <button class="refresh-btn" id="refreshBtn" onclick="fetchAllPrices(true)" title="Refresh prices">↻</button>
+    </div>
+  </div>
+  <div class="portf-bar" id="portfBar">
+    <div class="portf-chip">
+      <div class="portf-chip-label">LOADING</div>
+      <div class="portf-chip-val">—</div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+    <div id="lastUpdate" class="last-update">Fetching live prices…</div>
+    <span id="errorChip" class="error-chip">⚠ Using cached prices</span>
+  </div>
+  <div class="tabs-bar">
+    <button class="tab-btn active" onclick="switchTab('col')">COL Financial<span class="tab-val" id="tv-col">—</span></button>
+    <button class="tab-btn" onclick="switchTab('regina')">Regina Capital<span class="tab-val" id="tv-regina">—</span></button>
+    <button class="tab-btn" onclick="switchTab('philequity')">PhilEquity<span class="tab-val" id="tv-pfi">—</span></button>
+    <button class="tab-btn" onclick="switchTab('combined')">Combined<span class="tab-val" id="tv-comb">—</span></button>
+  </div>
+</div>
+
+<div class="content">
+  <div class="install-prompt" id="installPrompt">
+    <div style="font-size:13px;font-weight:700">📲 Add to Home Screen</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">Install NexVault as an app for faster access and offline support.</div>
+    <button class="install-btn" id="installBtn">Install App</button>
+    <button onclick="document.getElementById('installPrompt').classList.remove('show')" style="background:none;border:none;color:var(--muted);font-size:11px;margin-top:8px;width:100%;cursor:pointer">Not now</button>
+  </div>
+
+  <!-- COL Financial -->
+  <div class="tab-panel active" id="tab-col">
+    <div class="offline-banner" id="offline-col">📡 Offline — showing last known prices</div>
+    <div class="sec-title"><div class="live-dot"></div>PSEi Index</div>
+    <div class="index-card" id="psei-card-col">
+      <div><div class="index-label">PSEi</div><div class="index-val" id="psei-val-col">—</div></div>
+      <div style="text-align:right"><div class="index-label">Change</div><div id="psei-chg-col" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600">—</div></div>
+    </div>
+    <div id="col-summary" class="sum-grid"></div>
+    <div class="sec-title"><div class="live-dot"></div>COL Financial Holdings</div>
+    <div id="col-holdings" class="holdings-list"></div>
+  </div>
+
+  <!-- Regina Capital -->
+  <div class="tab-panel" id="tab-regina">
+    <div class="offline-banner" id="offline-regina">📡 Offline — showing last known prices</div>
+    <div class="sec-title"><div class="live-dot"></div>PSEi Index</div>
+    <div class="index-card">
+      <div><div class="index-label">PSEi</div><div class="index-val" id="psei-val-reg">—</div></div>
+      <div style="text-align:right"><div class="index-label">Change</div><div id="psei-chg-reg" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:600">—</div></div>
+    </div>
+    <div id="reg-summary" class="sum-grid"></div>
+    <div class="sec-title"><div class="live-dot"></div>Regina Capital Holdings</div>
+    <div id="reg-holdings" class="holdings-list"></div>
+  </div>
+
+  <!-- PhilEquity -->
+  <div class="tab-panel" id="tab-philequity">
+    <div class="sec-title">PhilEquity Fund, Inc.</div>
+    <div class="navps-card">
+      <div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">Account 509552 · Don Thed Juan Ramirez</div>
+      <div class="navps-big" id="pfi-navps">₱34.7016</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">NAVPS · Philequity Fund PHP</div>
+      <div style="margin-top:10px;font-size:10px;color:var(--muted)">⚠ NAVPS is updated by PhilEquity every trading day after 6 PM PHT. The figure shown is the latest known value — <strong style="color:var(--text)">not a live streaming price.</strong></div>
+    </div>
+    <div id="pfi-summary" class="sum-grid"></div>
+    <div class="sec-title">Fund Details</div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Shares</div><div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700">19,810</div></div>
+        <div><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Total Cost</div><div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700">₱623,825.00</div></div>
+        <div><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Avg Cost/Share</div><div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700">₱31.4904</div></div>
+        <div><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Apr 30 NAVPS</div><div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700">₱34.0536</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Combined -->
+  <div class="tab-panel" id="tab-combined">
+    <div class="offline-banner" id="offline-comb">📡 Offline — showing last known prices</div>
+    <div id="comb-summary" class="sum-grid"></div>
+    <div class="sec-title">Broker / Fund Breakdown</div>
+    <div id="comb-brokers" class="broker-grid"></div>
+    <div class="sec-title">Position Allocation</div>
+    <div id="comb-alloc" class="alloc-list"></div>
+    <div class="sec-title"><div class="live-dot"></div>All Stock Holdings</div>
+    <div id="comb-holdings" class="holdings-list"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  PORTFOLIO DEFINITIONS
+// ═══════════════════════════════════════════════════════════════
+const COL_STOCKS = [
+  {sym:'ACEN', yf:'ACEN.PS', name:'ACEN Corporation',       shares:25000, avgCost:2.7461,   color:'#3d9eff'},
+  {sym:'ALI',  yf:'ALI.PS',  name:'Ayala Land, Inc.',        shares:9100,  avgCost:21.2320,  color:'#ff5252'},
+  {sym:'AREIT',yf:'AREIT.PS',name:'AREIT, Inc.',             shares:3600,  avgCost:26.1600,  color:'#a78bfa'},
+  {sym:'BDO',  yf:'BDO.PS',  name:'BDO Unibank, Inc.',       shares:348,   avgCost:111.3987, color:'#f5c418'},
+  {sym:'CNVRG',yf:'CNVRG.PS',name:'Converge ICT Solutions',  shares:3000,  avgCost:16.8000,  color:'#ff5252'},
+  {sym:'CREIT',yf:'CREIT.PS',name:'Citicore Energy REIT',    shares:20000, avgCost:2.7381,   color:'#00e89a'},
+  {sym:'FILRT',yf:'FILRT.PS',name:'Filinvest REIT Corp.',    shares:21000, avgCost:4.3894,   color:'#ff5252'},
+  {sym:'GLOBB',yf:'GLOBB.PS',name:'Globe Telecom Ser. B',    shares:245,   avgCost:2000.00,  color:'#2dd4bf', isPref:true},
+  {sym:'JFC',  yf:'JFC.PS',  name:'Jollibee Foods Corp.',    shares:1200,  avgCost:122.7778, color:'#f5c418'},
+  {sym:'LPZ',  yf:'LPZ.PS',  name:'Lopez Holdings Corp.',    shares:12000, avgCost:2.4873,   color:'#00e89a'},
+  {sym:'PRF4E',yf:'PRF4E.PS',name:'Petron Corp Non-Voting',  shares:670,   avgCost:1000.1146,color:'#ff9940', isPref:true},
+  {sym:'RCR',  yf:'RCR.PS',  name:'RL Commercial REIT',      shares:10000, avgCost:6.4500,   color:'#a78bfa'},
+  {sym:'SMC2U',yf:'SMC2U.PS',name:'San Miguel Corp Ser. 2U', shares:6660,  avgCost:75.0000,  color:'#2dd4bf', isPref:true},
+  {sym:'SMPH', yf:'SMPH.PS', name:'SM Prime Holdings',       shares:800,   avgCost:31.7935,  color:'#ff5252'},
+  {sym:'VLL2A',yf:'VLL2A.PS',name:'Vista Land Lifescapes',   shares:70,    avgCost:100.0000, color:'#ff5252', isPref:true},
+];
+
+const REGINA_STOCKS = [
+  {sym:'ACEN', yf:'ACEN.PS', name:'ACEN Corp',               shares:12000, avgCost:5.4610,   color:'#3d9eff'},
+  {sym:'AREIT',yf:'AREIT.PS',name:'AREIT, Inc.',              shares:20000, avgCost:27.0000,  color:'#a78bfa'},
+  {sym:'FGEN', yf:'FGEN.PS', name:'First Gen Corporation',    shares:4500,  avgCost:19.8123,  color:'#ff5252'},
+  {sym:'MYNLD',yf:'MYNLD.PS',name:'Maynilad Water Services',  shares:18000, avgCost:15.0000,  color:'#00e89a'},
+  {sym:'PRF4E',yf:'PRF4E.PS',name:'Petron Pref 4E',           shares:3500,  avgCost:1000.0000,color:'#ff9940', isPref:true},
+];
+
+const PEFI = { shares:19810, totalCost:623825, avgCostPerShare:31.4904, navps:34.7016, color:'#ff9940' };
+
+// Last-known fallback prices (updated May 21, 2026)
+const FALLBACK = {
+  'ACEN.PS':2.64,'ALI.PS':18.94,'AREIT.PS':39.30,'BDO.PS':122.00,'CNVRG.PS':13.00,
+  'CREIT.PS':3.40,'FILRT.PS':3.00,'GLOBB.PS':2006.00,'JFC.PS':190.00,'LPZ.PS':3.85,
+  'PRF4E.PS':1023.00,'RCR.PS':6.95,'SMC2U.PS':78.00,'SMPH.PS':19.64,'VLL2A.PS':88.60,
+  'FGEN.PS':15.80,'MYNLD.PS':19.88,'PSEI.PS':5893.40
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let liveData = {...FALLBACK};  // symbol → price
+let dailyChange = {};          // symbol → {price, change, changePct, prevClose}
+let refreshTimer = null;
+let countdownVal = 60;
+let installPromptEvent = null;
+let isOnline = navigator.onLine;
+
+// All unique Yahoo Finance symbols
+const ALL_YF_SYMS = [...new Set([
+  ...COL_STOCKS.map(s=>s.yf),
+  ...REGINA_STOCKS.map(s=>s.yf),
+  'PSEI.PS'
+])];
+
+// ═══════════════════════════════════════════════════════════════
+//  MARKET HOURS (PHT = UTC+8)
+// ═══════════════════════════════════════════════════════════════
+function getPHTTime() {
+  const now = new Date();
+  const pht = new Date(now.toLocaleString('en-US', {timeZone:'Asia/Manila'}));
+  return pht;
+}
+
+function getMarketStatus() {
+  const pht = getPHTTime();
+  const day = pht.getDay(); // 0=Sun, 6=Sat
+  const h = pht.getHours(), m = pht.getMinutes();
+  const mins = h * 60 + m;
+  if (day === 0 || day === 6) return 'closed';
+  if (mins >= 9*60+30 && mins < 12*60) return 'open';     // 9:30–12:00
+  if (mins >= 12*60+30 && mins < 15*60+30) return 'open'; // 12:30–15:30
+  if (mins >= 9*60 && mins < 9*60+30) return 'pre';
+  return 'closed';
+}
+
+function updateMarketBadge() {
+  const s = getMarketStatus();
+  const el = document.getElementById('marketBadge');
+  if (s === 'open') {
+    el.className = 'market-badge market-open';
+    el.textContent = '● MARKET OPEN';
+  } else if (s === 'pre') {
+    el.className = 'market-badge market-pre';
+    el.textContent = '◐ PRE-MARKET';
+  } else {
+    el.className = 'market-badge market-closed';
+    // Show PHT time
+    const pht = getPHTTime();
+    const ts = pht.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Manila'});
+    el.textContent = `CLOSED · ${ts} PHT`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DATA FETCHING — Yahoo Finance v8 via CORS proxy
+// ═══════════════════════════════════════════════════════════════
+// We use multiple proxy fallbacks since CORS restricts direct browser calls to Yahoo
+const PROXY_URLS = [
+  syms => `https://query1.finance.yahoo.com/v8/finance/quote?symbols=${syms}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketPreviousClose&crumb=`,
+  syms => `https://query2.finance.yahoo.com/v8/finance/quote?symbols=${syms}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketPreviousClose`,
+];
+
+// CORS-free approach: use allorigins proxy
+const ALLORIGINS = syms => `https://api.allorigins.win/get?url=${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/quote?symbols=${syms}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketPreviousClose`)}`;
+
+// Alternative: use corsproxy.io
+const CORSPROXY = syms => `https://corsproxy.io/?${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/quote?symbols=${syms}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketPreviousClose`)}`;
+
+async function fetchYahooFinance(symbols) {
+  const symsStr = symbols.join(',');
+
+  // Try direct Yahoo first (works in some Android WebViews / Samsung Internet)
+  const directUrl = `https://query1.finance.yahoo.com/v8/finance/quote?symbols=${encodeURIComponent(symsStr)}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketPreviousClose`;
+  const directUrl2 = `https://query2.finance.yahoo.com/v8/finance/quote?symbols=${encodeURIComponent(symsStr)}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketPreviousClose`;
+
+  // Proxy URLs as fallbacks
+  const proxyUrl1 = `https://api.allorigins.win/get?url=${encodeURIComponent(directUrl)}`;
+  const proxyUrl2 = `https://corsproxy.io/?${encodeURIComponent(directUrl)}`;
+  const proxyUrl3 = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(directUrl)}`;
+
+  const attempts = [directUrl, directUrl2, proxyUrl1, proxyUrl2, proxyUrl3];
+
+  for (const url of attempts) {
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!res.ok) continue;
+      let json = await res.json();
+
+      // allorigins wraps response in {contents: "..."}
+      if (json.contents) {
+        try { json = JSON.parse(json.contents); } catch(e) { continue; }
+      }
+
+      const result = {};
+      const quotes = json?.quoteResponse?.result || json?.finance?.result || [];
+      quotes.forEach(q => {
+        if (q.symbol && q.regularMarketPrice != null) {
+          result[q.symbol] = {
+            price: q.regularMarketPrice,
+            change: q.regularMarketChange ?? 0,
+            changePct: q.regularMarketChangePercent ?? 0,
+            prevClose: q.regularMarketPreviousClose ?? q.regularMarketPrice
+          };
+        }
+      });
+      if (Object.keys(result).length > 0) return result;
+    } catch(e) {
+      // Try next
+    }
+  }
+  return null; // All failed
+}
+
+async function fetchAllPrices(manual = false) {
+  if (manual) {
+    const btn = document.getElementById('refreshBtn');
+    btn.classList.add('spinning');
+  }
+
+  try {
+    const data = await fetchYahooFinance(ALL_YF_SYMS);
+
+    if (data && Object.keys(data).length > 0) {
+      // Update liveData and dailyChange
+      let updated = false;
+      Object.entries(data).forEach(([sym, d]) => {
+        if (d.price > 0) {
+          const old = liveData[sym];
+          liveData[sym] = d.price;
+          dailyChange[sym] = d;
+          if (old !== d.price) updated = true;
+        }
+      });
+
+      // Cache to localStorage for offline use
+      try {
+        localStorage.setItem('nv_prices', JSON.stringify(liveData));
+        localStorage.setItem('nv_changes', JSON.stringify(dailyChange));
+        localStorage.setItem('nv_updated', new Date().toISOString());
+      } catch(e) {}
+
+      document.getElementById('errorChip').classList.remove('show');
+      hideOfflineBanners();
+      isOnline = true;
+
+      const pht = getPHTTime();
+      document.getElementById('lastUpdate').textContent =
+        `Updated ${pht.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Manila'})} PHT`;
+    } else {
+      throw new Error('No data returned');
+    }
+  } catch(e) {
+    // Load from cache
+    try {
+      const cached = localStorage.getItem('nv_prices');
+      const cachedChg = localStorage.getItem('nv_changes');
+      const cachedTs = localStorage.getItem('nv_updated');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        Object.assign(liveData, parsed);
+        if (cachedChg) Object.assign(dailyChange, JSON.parse(cachedChg));
+        const ts = cachedTs ? new Date(cachedTs).toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Manila'}) : 'unknown';
+        document.getElementById('lastUpdate').textContent = `Cached · last live: ${ts} PHT`;
+      }
+    } catch(ce) {}
+    document.getElementById('errorChip').classList.add('show');
+    showOfflineBanners();
+  }
+
+  renderAll();
+  updateMarketBadge();
+
+  if (manual) {
+    document.getElementById('refreshBtn').classList.remove('spinning');
+    countdownVal = 60;
+  }
+}
+
+function hideOfflineBanners() {
+  document.querySelectorAll('.offline-banner').forEach(b => b.classList.remove('show'));
+}
+function showOfflineBanners() {
+  document.querySelectorAll('.offline-banner').forEach(b => b.classList.add('show'));
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+const php = (v, d=2) => '₱' + Math.abs(v).toLocaleString('en-PH', {minimumFractionDigits:d, maximumFractionDigits:d});
+const fmtPct = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+const fmtChg = v => (v >= 0 ? '+' : '') + v.toFixed(4);
+const clr = v => v >= 0 ? 'var(--green)' : 'var(--red)';
+const sgn = v => v >= 0 ? '+' : '-';
+
+function getPrice(yfsym) {
+  return liveData[yfsym] ?? FALLBACK[yfsym] ?? 0;
+}
+
+function calcHoldings(stocks) {
+  return stocks.map(s => {
+    const price = getPrice(s.yf);
+    const chgData = dailyChange[s.yf] || null;
+    const totalCost = s.avgCost * s.shares;
+    const totalMkt = price * s.shares;
+    const gain = totalMkt - totalCost;
+    const gainPct = (gain / totalCost) * 100;
+    const perShareGL = price - s.avgCost;
+    return { ...s, price, chgData, totalCost, totalMkt, gain, gainPct, perShareGL };
+  });
+}
+
+function calcPortTotal(holdings) {
+  const tc = holdings.reduce((a, h) => a + h.totalCost, 0);
+  const tm = holdings.reduce((a, h) => a + h.totalMkt, 0);
+  return { totalCost: tc, totalMkt: tm, totalGain: tm-tc, totalGainPct: ((tm-tc)/tc)*100 };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER — SUMMARY GRID
+// ═══════════════════════════════════════════════════════════════
+function renderSummary(containerId, holdings) {
+  const {totalCost, totalMkt, totalGain, totalGainPct} = calcPortTotal(holdings);
+  const winners = holdings.filter(h => h.gain >= 0).length;
+  const losers  = holdings.filter(h => h.gain < 0).length;
+  const best  = holdings.slice().sort((a,b) => b.gainPct - a.gainPct)[0];
+  const worst = holdings.slice().sort((a,b) => a.gainPct - b.gainPct)[0];
+
+  document.getElementById(containerId).innerHTML = `
+    <div class="sum-card">
+      <div class="sum-label">Mkt Value</div>
+      <div class="sum-val" style="color:var(--blue);font-size:16px">${php(totalMkt)}</div>
+      <div class="sum-sub">${holdings.length} positions</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Unrealised G/L</div>
+      <div class="sum-val" style="color:${clr(totalGain)};font-size:16px">${sgn(totalGain)}${php(Math.abs(totalGain))}</div>
+      <div class="sum-sub" style="color:${clr(totalGainPct)}">${fmtPct(totalGainPct)}</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Total Cost</div>
+      <div class="sum-val" style="font-size:16px">${php(totalCost)}</div>
+      <div class="sum-sub">Invested capital</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Win / Loss</div>
+      <div class="sum-val" style="font-size:20px"><span style="color:var(--green)">${winners}</span><span style="color:var(--dim);font-size:14px"> / </span><span style="color:var(--red)">${losers}</span></div>
+      <div class="sum-sub">${best.sym} best · ${worst.sym} worst</div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER — HOLDINGS LIST
+// ═══════════════════════════════════════════════════════════════
+function renderHoldings(containerId, holdings, prefix) {
+  const el = document.getElementById(containerId);
+  const maxGain = Math.max(...holdings.map(h => Math.abs(h.gain)));
+  el.innerHTML = '';
+  holdings.slice().sort((a,b) => b.totalMkt - a.totalMkt).forEach(h => {
+    const dayChg = h.chgData;
+    const barW = maxGain > 0 ? Math.round((Math.abs(h.gain) / maxGain) * 100) : 0;
+    const card = document.createElement('div');
+    card.className = 'holding-card';
+    card.id = `card-${prefix}-${h.sym}`;
+    card.innerHTML = `
+      <div class="hc-top">
+        <div>
+          <div class="hc-sym">${h.sym}${h.isPref ? ' <span class="hc-badge pref">PREF</span>' : ''}</div>
+          <div class="hc-name">${h.name}</div>
+        </div>
+        <div style="text-align:right">
+          <span class="pill ${h.gain>=0?'up':'dn'}">${fmtPct(h.gainPct)}</span>
+          ${dayChg ? `<div class="hc-price-chg" style="color:${clr(dayChg.changePct)};margin-top:3px">${fmtPct(dayChg.changePct)} today</div>` : ''}
+        </div>
+      </div>
+      <div class="hc-price-row">
+        <div class="hc-price" style="color:${clr(h.perShareGL)}">${php(h.price,4)}</div>
+        <div style="text-align:right">
+          <div style="font-size:10px;color:var(--muted);margin-bottom:1px">${h.shares.toLocaleString()} shares</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--blue)">${php(h.totalMkt,0)}</div>
+        </div>
+      </div>
+      <div class="hc-metrics">
+        <div class="hc-metric"><div class="hc-metric-l">Avg Cost</div><div class="hc-metric-v">${php(h.avgCost,4)}</div></div>
+        <div class="hc-metric"><div class="hc-metric-l">Per Share G/L</div><div class="hc-metric-v" style="color:${clr(h.perShareGL)}">${h.perShareGL>=0?'+':''}${php(Math.abs(h.perShareGL),4)}</div></div>
+        <div class="hc-metric"><div class="hc-metric-l">Unrealised</div><div class="hc-metric-v" style="color:${clr(h.gain)}">${h.gain>=0?'+':''}${php(Math.abs(h.gain),0)}</div></div>
+      </div>
+      ${dayChg ? `<div class="hc-metric" style="margin-top:4px;display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.02);border-radius:5px;padding:4px 8px">
+        <span style="font-size:9px;color:var(--muted)">Prev close ${php(dayChg.prevClose,4)}</span>
+        <span style="font-size:10px;font-family:'JetBrains Mono',monospace;color:${clr(dayChg.change)};font-weight:600">${dayChg.change>=0?'+':''}${php(Math.abs(dayChg.change),4)} (${fmtPct(dayChg.changePct)})</span>
+      </div>` : ''}
+      <div class="hc-bar" style="width:${barW}%;background:${clr(h.gain)}"></div>`;
+    el.appendChild(card);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER — PSEi INDEX
+// ═══════════════════════════════════════════════════════════════
+function renderPSEi(valId, chgId) {
+  const price = liveData['PSEI.PS'] ?? FALLBACK['PSEI.PS'];
+  const d = dailyChange['PSEI.PS'];
+  document.getElementById(valId).textContent = price ? price.toLocaleString('en-PH',{minimumFractionDigits:2}) : '—';
+  if (d && chgId) {
+    const el = document.getElementById(chgId);
+    el.textContent = `${d.change>=0?'+':''}${d.change.toFixed(2)} (${fmtPct(d.changePct)})`;
+    el.style.color = clr(d.changePct);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER — PHILEQUITY
+// ═══════════════════════════════════════════════════════════════
+function renderPhilEquity() {
+  const mktVal = PEFI.shares * PEFI.navps;
+  const gain = mktVal - PEFI.totalCost;
+  const gainPct = (gain / PEFI.totalCost) * 100;
+  document.getElementById('pfi-navps').textContent = php(PEFI.navps, 4);
+  document.getElementById('pfi-summary').innerHTML = `
+    <div class="sum-card">
+      <div class="sum-label">Mkt Value</div>
+      <div class="sum-val" style="color:var(--orange);font-size:16px">${php(mktVal)}</div>
+      <div class="sum-sub">At ₱${PEFI.navps} NAVPS</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Unrealised G/L</div>
+      <div class="sum-val" style="color:${clr(gain)};font-size:16px">${sgn(gain)}${php(Math.abs(gain))}</div>
+      <div class="sum-sub" style="color:${clr(gainPct)}">${fmtPct(gainPct)}</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Total Cost</div>
+      <div class="sum-val" style="font-size:16px">${php(PEFI.totalCost)}</div>
+      <div class="sum-sub">₱31.4904 avg/share</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Avg Cost/Share</div>
+      <div class="sum-val" style="font-size:16px;color:var(--orange)">${php(PEFI.avgCostPerShare,4)}</div>
+      <div class="sum-sub">19,810 shares</div>
+    </div>`;
+  // Update tab val
+  setTabVal('tv-pfi', gainPct);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER — COMBINED
+// ═══════════════════════════════════════════════════════════════
+function renderCombined() {
+  const colH = calcHoldings(COL_STOCKS);
+  const regH = calcHoldings(REGINA_STOCKS);
+  const colT = calcPortTotal(colH);
+  const regT = calcPortTotal(regH);
+  const peMkt = PEFI.shares * PEFI.navps;
+  const peGain = peMkt - PEFI.totalCost;
+
+  const grandMkt  = colT.totalMkt + regT.totalMkt + peMkt;
+  const grandCost = colT.totalCost + regT.totalCost + PEFI.totalCost;
+  const grandGain = grandMkt - grandCost;
+  const grandPct  = (grandGain / grandCost) * 100;
+
+  // Grand summary
+  document.getElementById('comb-summary').innerHTML = `
+    <div class="sum-card">
+      <div class="sum-label">Total Value</div>
+      <div class="sum-val" style="color:var(--blue);font-size:14px">${php(grandMkt)}</div>
+      <div class="sum-sub">All accounts</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Total G/L</div>
+      <div class="sum-val" style="color:${clr(grandGain)};font-size:14px">${sgn(grandGain)}${php(Math.abs(grandGain))}</div>
+      <div class="sum-sub" style="color:${clr(grandPct)}">${fmtPct(grandPct)}</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Total Cost</div>
+      <div class="sum-val" style="font-size:14px">${php(grandCost)}</div>
+      <div class="sum-sub">Invested</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Portfolios</div>
+      <div class="sum-val" style="font-size:20px;color:var(--muted)">3</div>
+      <div class="sum-sub">COL · Regina · PEFI</div>
+    </div>`;
+
+  // Broker cards
+  const brokers = [
+    {name:'COL Financial',    label:'Equities · Don Thed J. Ramirez',  mkt:colT.totalMkt, cost:colT.totalCost, gain:colT.totalGain, pct:colT.totalGainPct, color:'var(--blue)'},
+    {name:'Regina Capital',   label:'Equities · Account 027152',        mkt:regT.totalMkt, cost:regT.totalCost, gain:regT.totalGain, pct:regT.totalGainPct, color:'var(--purple)'},
+    {name:'PhilEquity Fund',  label:'Mutual Fund · Account 509552',      mkt:peMkt,         cost:PEFI.totalCost, gain:peGain,          pct:(peGain/PEFI.totalCost)*100, color:'var(--orange)'},
+  ];
+  document.getElementById('comb-brokers').innerHTML = brokers.map(b => `
+    <div class="broker-card">
+      <div class="broker-name">${b.name}</div>
+      <div style="font-size:9px;color:var(--muted);margin-bottom:8px">${b.label}</div>
+      <div class="broker-row"><span>Market Value</span><span style="color:var(--blue)">${php(b.mkt)}</span></div>
+      <div class="broker-row"><span>Total Cost</span><span>${php(b.cost)}</span></div>
+      <div class="broker-row"><span>Unrealised G/L</span><span style="color:${clr(b.gain)}">${sgn(b.gain)}${php(Math.abs(b.gain))}</span></div>
+      <div class="broker-row"><span>Return</span><span class="pill ${b.gain>=0?'up':'dn'}">${fmtPct(b.pct)}</span></div>
+      <div class="broker-row"><span>Share</span><span>${((b.mkt/grandMkt)*100).toFixed(1)}%</span></div>
+      <div class="broker-bar"><div class="broker-bar-fill" style="width:${((b.mkt/grandMkt)*100).toFixed(1)}%;background:${b.color}"></div></div>
+    </div>`).join('');
+
+  // Allocation — merge COL + Regina stocks + PEFI
+  const symMap = {};
+  [...colH, ...regH].forEach(h => {
+    if (!symMap[h.sym]) symMap[h.sym] = { sym:h.sym, name:h.name, color:h.color, totalMkt:0, totalCost:0, gain:0 };
+    symMap[h.sym].totalMkt += h.totalMkt;
+    symMap[h.sym].totalCost += h.totalCost;
+    symMap[h.sym].gain += h.gain;
+  });
+  symMap['PEFI'] = { sym:'PEFI', name:'PhilEquity Fund (MF)', color:'#ff9940', totalMkt:peMkt, totalCost:PEFI.totalCost, gain:peGain };
+  const allPos = Object.values(symMap).sort((a,b) => b.totalMkt - a.totalMkt);
+  document.getElementById('comb-alloc').innerHTML = allPos.map(p => {
+    const pv = (p.totalMkt / grandMkt) * 100;
+    return `<div class="alloc-row">
+      <div class="alloc-dot" style="background:${p.color}"></div>
+      <div class="alloc-name">${p.sym} <span style="font-size:9px;color:var(--muted)">${p.name}</span></div>
+      <div class="alloc-bar-bg"><div class="alloc-bar-fill" style="width:${Math.min(pv*3,100)}%;background:${p.color}"></div></div>
+      <div class="alloc-pct">${pv.toFixed(1)}%</div>
+      <div class="alloc-val">${php(p.totalMkt,0)}</div>
+    </div>`;
+  }).join('');
+
+  // Combined holdings (merged weighted)
+  const mergedArr = Object.values(symMap).filter(p => p.sym !== 'PEFI').map(p => {
+    const price = getPrice(p.sym + '.PS') || (p.totalMkt / (p.totalCost / (p.totalMkt / p.totalCost || 1)));
+    return {
+      sym: p.sym, yf: p.sym+'.PS', name: p.name, color: p.color,
+      totalMkt: p.totalMkt, totalCost: p.totalCost, gain: p.gain,
+      gainPct: (p.gain/p.totalCost)*100,
+      price: price,
+      avgCost: p.totalCost / Object.values(symMap).filter(s=>s.sym===p.sym).reduce((a,_)=>a,1),
+      shares: Math.round(p.totalMkt / price),
+      perShareGL: 0,
+      chgData: dailyChange[p.sym+'.PS'] || null,
+      isPref: (COL_STOCKS.find(s=>s.sym===p.sym)||REGINA_STOCKS.find(s=>s.sym===p.sym))?.isPref
+    };
+  });
+  renderHoldings('comb-holdings', mergedArr, 'comb');
+  setTabVal('tv-comb', grandPct);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER — TOP PORTFOLIO BAR
+// ═══════════════════════════════════════════════════════════════
+function renderPortfBar() {
+  const colH = calcHoldings(COL_STOCKS);
+  const regH = calcHoldings(REGINA_STOCKS);
+  const colT = calcPortTotal(colH);
+  const regT = calcPortTotal(regH);
+  const peMkt = PEFI.shares * PEFI.navps;
+  const grandMkt  = colT.totalMkt + regT.totalMkt + peMkt;
+  const grandCost = colT.totalCost + regT.totalCost + PEFI.totalCost;
+  const grandGain = grandMkt - grandCost;
+  const grandPct  = (grandGain / grandCost) * 100;
+
+  document.getElementById('portfBar').innerHTML = `
+    <div class="portf-chip">
+      <div class="portf-chip-label">Total Value</div>
+      <div class="portf-chip-val" style="color:var(--blue)">${php(grandMkt,0)}</div>
+      <div class="portf-chip-sub">${fmtPct(grandPct)}</div>
+    </div>
+    <div class="portf-chip">
+      <div class="portf-chip-label">G/L (All)</div>
+      <div class="portf-chip-val" style="color:${clr(grandGain)}">${sgn(grandGain)}${php(Math.abs(grandGain),0)}</div>
+      <div class="portf-chip-sub">Unrealised</div>
+    </div>
+    <div class="portf-chip">
+      <div class="portf-chip-label">COL</div>
+      <div class="portf-chip-val" style="color:var(--blue)">${php(colT.totalMkt,0)}</div>
+      <div class="portf-chip-sub" style="color:${clr(colT.totalGainPct)}">${fmtPct(colT.totalGainPct)}</div>
+    </div>
+    <div class="portf-chip">
+      <div class="portf-chip-label">Regina</div>
+      <div class="portf-chip-val" style="color:var(--blue)">${php(regT.totalMkt,0)}</div>
+      <div class="portf-chip-sub" style="color:${clr(regT.totalGainPct)}">${fmtPct(regT.totalGainPct)}</div>
+    </div>
+    <div class="portf-chip">
+      <div class="portf-chip-label">PhilEquity</div>
+      <div class="portf-chip-val" style="color:var(--orange)">${php(peMkt,0)}</div>
+      <div class="portf-chip-sub" style="color:${clr((peMkt-PEFI.totalCost)/PEFI.totalCost*100)}">${fmtPct((peMkt-PEFI.totalCost)/PEFI.totalCost*100)}</div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER ALL
+// ═══════════════════════════════════════════════════════════════
+function renderAll() {
+  const colH = calcHoldings(COL_STOCKS);
+  const regH = calcHoldings(REGINA_STOCKS);
+
+  renderPortfBar();
+  renderPSEi('psei-val-col', 'psei-chg-col');
+  renderPSEi('psei-val-reg', 'psei-chg-reg');
+  renderSummary('col-summary', colH);
+  renderSummary('reg-summary', regH);
+  renderHoldings('col-holdings', colH, 'col');
+  renderHoldings('reg-holdings', regH, 'reg');
+  renderPhilEquity();
+  renderCombined();
+
+  setTabVal('tv-col', calcPortTotal(colH).totalGainPct);
+  setTabVal('tv-regina', calcPortTotal(regH).totalGainPct);
+}
+
+function setTabVal(id, pct) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = fmtPct(pct);
+  el.className = 'tab-val ' + (pct >= 0 ? 'pos' : 'neg');
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  TAB SWITCHING
+// ═══════════════════════════════════════════════════════════════
+function switchTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    if (b.getAttribute('onclick') === `switchTab('${id}')`) b.classList.add('active');
+  });
+  // Scroll content to top
+  document.querySelector('.content').scrollTop = 0;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  AUTO-REFRESH COUNTDOWN
+// ═══════════════════════════════════════════════════════════════
+function startAutoRefresh() {
+  countdownVal = 60;
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    countdownVal--;
+    const cEl = document.getElementById('countdown');
+    if (cEl) {
+      const status = getMarketStatus();
+      if (status === 'open') {
+        cEl.textContent = countdownVal > 0 ? `↻ ${countdownVal}s` : '';
+      } else {
+        cEl.textContent = '';
+      }
+    }
+    if (countdownVal <= 0) {
+      countdownVal = 60;
+      // Only auto-refresh during market hours + 30 min buffer
+      const pht = getPHTTime();
+      const h = pht.getHours(), m = pht.getMinutes();
+      const mins = h*60+m;
+      const day = pht.getDay();
+      if (day !== 0 && day !== 6 && mins >= 9*60 && mins < 16*60) {
+        fetchAllPrices(false);
+      }
+    }
+    updateMarketBadge();
+  }, 1000);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ONLINE / OFFLINE EVENTS
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('online',  () => { isOnline = true;  fetchAllPrices(false); });
+window.addEventListener('offline', () => { isOnline = false; showOfflineBanners(); });
+
+// ═══════════════════════════════════════════════════════════════
+//  PWA INSTALL PROMPT
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPromptEvent = e;
+  document.getElementById('installPrompt').classList.add('show');
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!installPromptEvent) return;
+  installPromptEvent.prompt();
+  const { outcome } = await installPromptEvent.userChoice;
+  if (outcome === 'accepted') document.getElementById('installPrompt').classList.remove('show');
+  installPromptEvent = null;
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installPrompt').classList.remove('show');
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  SERVICE WORKER
+// ═══════════════════════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════
+// Load cached prices first so UI renders instantly
+try {
+  const cached = localStorage.getItem('nv_prices');
+  const cachedChg = localStorage.getItem('nv_changes');
+  if (cached) {
+    const parsed = JSON.parse(cached);
+    Object.assign(liveData, parsed);
+    if (cachedChg) Object.assign(dailyChange, JSON.parse(cachedChg));
+  }
+} catch(e) {}
+
+// Render with cached/fallback data immediately
+renderAll();
+updateMarketBadge();
+startAutoRefresh();
+
+// Then fetch live prices
+fetchAllPrices(false);
+</script>
+</body>
+</html>
